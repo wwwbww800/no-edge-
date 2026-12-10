@@ -1,7 +1,6 @@
-# 關不掉的 Edge 瀏覽器大逃殺<br>
-<br>
+# 關不掉的 Edge 瀏覽器大逃殺
 https://wwwbww800.github.io/no-edge-/
-<br>
+<br><br>
 「你只需要一個瀏覽器，而微軟已經幫你準備好了。」<br>
 
 挑戰避開微軟的**溫馨提示** 成功下載到chrome!<br>
