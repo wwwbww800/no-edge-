@@ -1,0 +1,1790 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>關不掉的 Edge 瀏覽器大逃殺</title>
+  <style>
+    :root {
+      --win-blue: #0067c0;
+      --win-blue-hover: #005a9e;
+      --win-blue-light: #e5f1fb;
+      --win-danger: #c42b1c;
+      --win-glass: rgba(248, 250, 253, 0.82);
+      --win-border: rgba(0, 0, 0, 0.12);
+      --win-shadow: 0 16px 40px rgba(0, 20, 60, 0.22), 0 2px 6px rgba(0, 0, 0, 0.08);
+      --text-main: #1a1a1a;
+      --text-muted: #666666;
+      --hud-height: 52px;
+      --taskbar-height: 46px;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: "Segoe UI Variable", "Segoe UI", "Microsoft JhengHei", system-ui, sans-serif;
+      color: var(--text-main);
+      /* Windows 11 Bloom 藍白漸層桌布 */
+      background:
+        radial-gradient(circle at 22% 78%, rgba(114, 210, 255, 0.85) 0%, transparent 45%),
+        radial-gradient(circle at 75% 28%, rgba(0, 120, 212, 0.78) 0%, transparent 50%),
+        radial-gradient(circle at 52% 52%, rgba(56, 152, 255, 0.9) 0%, rgba(16, 68, 156, 0.95) 62%, #0a2458 100%);
+    }
+
+    /* 桌面裝飾圖示 */
+    .desktop-icons {
+      position: fixed;
+      top: calc(var(--hud-height) + 18px);
+      left: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+      z-index: 1;
+      pointer-events: none;
+    }
+
+    .desktop-icon {
+      width: 72px;
+      text-align: center;
+      color: #fff;
+      font-size: 12px;
+      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.65);
+    }
+
+    .desktop-icon .icon-box {
+      width: 38px;
+      height: 38px;
+      margin: 0 auto 4px;
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 22px;
+      background: rgba(255, 255, 255, 0.16);
+      backdrop-filter: blur(8px);
+      border: 1px solid rgba(255, 255, 255, 0.28);
+    }
+
+    /* 頂部遊戲狀態欄 HUD */
+    #hud {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: var(--hud-height);
+      background: rgba(243, 248, 255, 0.84);
+      backdrop-filter: blur(18px) saturate(160%);
+      -webkit-backdrop-filter: blur(18px) saturate(160%);
+      border-bottom: 1px solid rgba(0, 103, 192, 0.16);
+      box-shadow: 0 2px 12px rgba(0, 30, 80, 0.08);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 20px;
+      z-index: 900;
+    }
+
+    .hud-brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 15px;
+      color: #0b3c78;
+    }
+
+    .edge-swirl {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: conic-gradient(from 210deg, #0078d4, #28c5ff, #3be08d, #005a9e, #0078d4);
+      box-shadow: inset 0 0 0 4px rgba(255, 255, 255, 0.45);
+      display: inline-block;
+      flex-shrink: 0;
+    }
+
+    .hud-stats {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .stat-pill {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(255, 255, 255, 0.78);
+      border: 1px solid rgba(0, 0, 0, 0.08);
+      border-radius: 999px;
+      padding: 5px 14px;
+      font-size: 13px;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+    }
+
+    .stat-label {
+      color: var(--text-muted);
+    }
+
+    .stat-value {
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      color: var(--win-blue);
+      font-size: 15px;
+    }
+
+    .stat-value.danger {
+      color: var(--win-danger);
+      animation: pulseText 0.55s infinite alternate;
+    }
+
+    @keyframes pulseText {
+      from { transform: scale(1); }
+      to { transform: scale(1.12); }
+    }
+
+    .mute-btn {
+      background: rgba(255, 255, 255, 0.75);
+      border: 1px solid rgba(0, 0, 0, 0.12);
+      border-radius: 8px;
+      padding: 5px 10px;
+      cursor: pointer;
+      font-size: 13px;
+      color: var(--text-main);
+      transition: background 0.15s;
+    }
+
+    .mute-btn:hover {
+      background: #ffffff;
+    }
+
+    /* 主 Edge 瀏覽器視窗 */
+    #browser-shell {
+      position: fixed;
+      top: calc(var(--hud-height) + 16px);
+      left: 50%;
+      transform: translateX(-50%);
+      width: min(980px, calc(100vw - 36px));
+      height: calc(100vh - var(--hud-height) - var(--taskbar-height) - 32px);
+      background: rgba(255, 255, 255, 0.92);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border: 1px solid rgba(255, 255, 255, 0.65);
+      border-radius: 12px;
+      box-shadow: var(--win-shadow);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      z-index: 10;
+    }
+
+    .browser-tabs {
+      height: 38px;
+      background: linear-gradient(180deg, #dceaf9 0%, #cfe2f6 100%);
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      padding: 0 10px;
+      border-bottom: 1px solid rgba(0, 0, 0, 0.08);
+    }
+
+    .tab-active {
+      background: #f8fbff;
+      height: 31px;
+      padding: 0 16px;
+      border-radius: 8px 8px 0 0;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      font-weight: 600;
+      color: #222;
+      box-shadow: 0 -1px 4px rgba(0, 0, 0, 0.05);
+    }
+
+    .window-controls-fake {
+      display: flex;
+      gap: 14px;
+      align-items: center;
+      padding-bottom: 9px;
+      font-size: 12px;
+      color: #555;
+    }
+
+    .browser-toolbar {
+      height: 40px;
+      background: #f8fbff;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 0 12px;
+      border-bottom: 1px solid #e2e8f0;
+    }
+
+    .toolbar-arrows {
+      color: #777;
+      font-size: 14px;
+      letter-spacing: 6px;
+    }
+
+    .address-bar {
+      flex: 1;
+      height: 28px;
+      background: #ffffff;
+      border: 1px solid #d0dbe8;
+      border-radius: 14px;
+      display: flex;
+      align-items: center;
+      padding: 0 12px;
+      font-size: 12px;
+      color: #444;
+      gap: 8px;
+    }
+
+    .edge-nudge-bar {
+      background: linear-gradient(90deg, #e7f3ff 0%, #f1f8ff 100%);
+      border-bottom: 1px solid #bdd9f7;
+      padding: 7px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 12px;
+      color: #0b3c78;
+    }
+
+    .edge-nudge-bar button {
+      background: var(--win-blue);
+      color: #fff;
+      border: none;
+      border-radius: 4px;
+      padding: 4px 10px;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .edge-nudge-bar button:hover {
+      background: var(--win-blue-hover);
+    }
+
+    /* 瀏覽器內部舞台：放置下載 Chrome 按鈕 */
+    #browser-stage {
+      position: relative;
+      flex: 1;
+      background: radial-gradient(circle at 50% 35%, #ffffff 0%, #f5f9ff 72%, #e8f1fb 100%);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      text-align: center;
+    }
+
+    .chrome-hero-bg {
+      pointer-events: none;
+      opacity: 0.92;
+      margin-bottom: 140px;
+    }
+
+    .chrome-hero-bg h1 {
+      margin: 0 0 8px;
+      font-size: clamp(22px, 3vw, 32px);
+      color: #202124;
+      letter-spacing: -0.5px;
+    }
+
+    .chrome-hero-bg p {
+      margin: 0;
+      font-size: 14px;
+      color: #5f6368;
+    }
+
+    #chrome-download-btn {
+      position: absolute;
+      left: 50%;
+      top: 56%;
+      transform: translate(-50%, -50%) scale(1);
+      display: inline-flex;
+      align-items: center;
+      gap: 12px;
+      padding: 18px 34px;
+      border: none;
+      border-radius: 999px;
+      background: linear-gradient(135deg, #1a73e8 0%, #1557b0 100%);
+      color: #ffffff;
+      font-size: 19px;
+      font-weight: 700;
+      cursor: pointer;
+      box-shadow: 0 10px 26px rgba(26, 115, 232, 0.38), 0 0 0 4px rgba(26, 115, 232, 0.14);
+      transition: box-shadow 0.2s, filter 0.2s;
+      z-index: 20;
+      white-space: nowrap;
+    }
+
+    #chrome-download-btn:hover {
+      filter: brightness(1.07);
+      box-shadow: 0 14px 32px rgba(26, 115, 232, 0.5), 0 0 0 6px rgba(26, 115, 232, 0.2);
+    }
+
+    #chrome-download-btn.blocked {
+      background: linear-gradient(135deg, #6b88b5 0%, #526a8f 100%);
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.18);
+    }
+
+    #chrome-download-btn.unlocked {
+      background: linear-gradient(135deg, #188038 0%, #1a73e8 100%);
+      box-shadow: 0 0 0 6px rgba(24, 128, 56, 0.22), 0 12px 30px rgba(24, 128, 56, 0.42);
+    }
+
+    .chrome-logo-dot {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      background: conic-gradient(#ea4335 0deg 120deg, #fbbc05 120deg 240deg, #34a853 240deg 360deg);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .chrome-logo-dot::after {
+      content: "";
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+      background: #4285f4;
+      border: 2px solid #fff;
+    }
+
+    #blocker-hint {
+      position: absolute;
+      bottom: 18px;
+      left: 50%;
+      transform: translateX(-50%);
+      font-size: 13px;
+      padding: 6px 14px;
+      border-radius: 999px;
+      background: rgba(255, 244, 229, 0.95);
+      border: 1px solid #f5c26b;
+      color: #8a4b00;
+      font-weight: 600;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.2s;
+    }
+
+    #blocker-hint.show {
+      opacity: 1;
+    }
+
+    /* 彈窗圖層 */
+    #popup-layer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 200;
+    }
+
+    /* 微軟暗黑模式干擾視窗 */
+    .ms-popup {
+      position: absolute;
+      width: min(390px, calc(100vw - 24px));
+      background: var(--win-glass);
+      backdrop-filter: blur(22px) saturate(180%);
+      -webkit-backdrop-filter: blur(22px) saturate(180%);
+      border: 1px solid rgba(255, 255, 255, 0.8);
+      outline: 1px solid rgba(0, 60, 130, 0.16);
+      border-radius: 10px;
+      box-shadow: var(--win-shadow);
+      pointer-events: auto;
+      overflow: hidden;
+      animation: popIn 0.18s cubic-bezier(0.2, 0.9, 0.3, 1.12);
+    }
+
+    .ms-popup.shake {
+      animation: shakeAnim 0.35s ease;
+      outline: 2px solid var(--win-danger);
+    }
+
+    @keyframes popIn {
+      from { opacity: 0; transform: scale(0.88) translateY(8px); }
+      to { opacity: 1; transform: scale(1) translateY(0); }
+    }
+
+    @keyframes shakeAnim {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-8px); }
+      40% { transform: translateX(8px); }
+      60% { transform: translateX(-6px); }
+      80% { transform: translateX(6px); }
+    }
+
+    .popup-titlebar {
+      height: 36px;
+      background: linear-gradient(180deg, rgba(232, 243, 255, 0.95), rgba(220, 235, 252, 0.9));
+      border-bottom: 1px solid rgba(0, 0, 0, 0.08);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 8px 0 12px;
+      font-size: 12px;
+      font-weight: 600;
+      color: #163a63;
+    }
+
+    .popup-title-left {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .popup-x-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+      min-width: 72px;
+      justify-content: flex-end;
+    }
+
+    .popup-close-x {
+      width: 28px;
+      height: 24px;
+      border: none;
+      background: transparent;
+      border-radius: 4px;
+      font-size: 14px;
+      color: #444;
+      cursor: pointer;
+      transition: transform 0.12s ease, background 0.12s, color 0.12s;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .popup-close-x:hover {
+      background: #e81123;
+      color: #fff;
+    }
+
+    .popup-body {
+      padding: 16px 18px 14px;
+    }
+
+    .popup-headline {
+      font-size: 15px;
+      font-weight: 700;
+      margin: 0 0 8px;
+      color: #0b2e59;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .popup-text {
+      font-size: 13px;
+      line-height: 1.55;
+      color: #333;
+      margin: 0 0 14px;
+    }
+
+    .popup-badge {
+      display: inline-block;
+      font-size: 11px;
+      padding: 2px 7px;
+      border-radius: 4px;
+      background: #e1f0ff;
+      color: #005a9e;
+      font-weight: 600;
+      margin-bottom: 8px;
+    }
+
+    .popup-actions {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      padding-top: 4px;
+    }
+
+    .popup-actions.reverse {
+      flex-direction: row-reverse;
+    }
+
+    /* 反人類按鈕：顯眼藍按鈕（陷阱） */
+    .btn-trap {
+      background: linear-gradient(180deg, #0078d4 0%, #0060aa 100%);
+      color: #ffffff;
+      border: 1px solid #005596;
+      border-radius: 6px;
+      padding: 10px 20px;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      box-shadow: 0 3px 10px rgba(0, 120, 212, 0.35);
+      transition: transform 0.1s, filter 0.15s;
+      flex: 1 1 auto;
+      text-align: center;
+    }
+
+    .btn-trap:hover {
+      filter: brightness(1.08);
+      transform: translateY(-1px);
+    }
+
+    .btn-trap:active {
+      transform: scale(0.98);
+    }
+
+    /* 反人類按鈕：真正的關閉鈕（超小灰色無框文字） */
+    .btn-safe-escape {
+      background: transparent;
+      border: none;
+      color: #9aa0a6;
+      font-size: 11px;
+      padding: 4px 6px;
+      cursor: pointer;
+      text-decoration: none;
+      transition: color 0.15s;
+      white-space: nowrap;
+    }
+
+    .btn-safe-escape:hover {
+      color: #555;
+      text-decoration: underline;
+    }
+
+    /* 藏在視窗最角落的極小逃生文字 */
+    .corner-escape-bar {
+      display: flex;
+      justify-content: flex-end;
+      padding: 0 8px 6px;
+    }
+
+    .corner-escape-bar.left {
+      justify-content: flex-start;
+    }
+
+    /* 右下角 OneDrive 通知干擾 */
+    #onedrive-toast {
+      position: fixed;
+      right: 16px;
+      bottom: calc(var(--taskbar-height) + 14px);
+      width: min(370px, calc(100vw - 32px));
+      background: rgba(246, 250, 255, 0.94);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border: 1px solid rgba(0, 103, 192, 0.25);
+      border-left: 4px solid #0078d4;
+      border-radius: 10px;
+      box-shadow: 0 14px 36px rgba(0, 20, 60, 0.28);
+      padding: 14px 16px;
+      z-index: 650;
+      transform: translateX(440px);
+      opacity: 0;
+      transition: transform 0.45s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.35s;
+    }
+
+    #onedrive-toast.visible {
+      transform: translateX(0);
+      opacity: 1;
+    }
+
+    .toast-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      font-weight: 700;
+      color: #005a9e;
+      margin-bottom: 6px;
+    }
+
+    .toast-body {
+      font-size: 13px;
+      color: #222;
+      line-height: 1.45;
+      margin-bottom: 12px;
+    }
+
+    .toast-actions {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    /* 懲罰漂浮文字 (-3.0s) */
+    .float-penalty {
+      position: fixed;
+      font-size: 20px;
+      font-weight: 800;
+      color: #d91e18;
+      text-shadow: 0 2px 6px rgba(255, 255, 255, 0.95);
+      pointer-events: none;
+      z-index: 999;
+      animation: floatUpFade 0.95s ease-out forwards;
+    }
+
+    @keyframes floatUpFade {
+      0% { opacity: 1; transform: translate(-50%, 0) scale(1); }
+      100% { opacity: 0; transform: translate(-50%, -55px) scale(1.25); }
+    }
+
+    /* 畫面誤觸紅閃 */
+    #screen-flash {
+      position: fixed;
+      inset: 0;
+      background: rgba(220, 38, 38, 0.22);
+      pointer-events: none;
+      opacity: 0;
+      z-index: 880;
+      transition: opacity 0.12s;
+    }
+
+    #screen-flash.active {
+      opacity: 1;
+    }
+
+    /* Windows 11 底部工作列 */
+    #taskbar {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: var(--taskbar-height);
+      background: rgba(242, 247, 254, 0.82);
+      backdrop-filter: blur(20px) saturate(160%);
+      -webkit-backdrop-filter: blur(20px) saturate(160%);
+      border-top: 1px solid rgba(255, 255, 255, 0.7);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0 18px;
+      z-index: 700;
+    }
+
+    .taskbar-center {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .tb-icon {
+      width: 34px;
+      height: 34px;
+      border-radius: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 17px;
+      position: relative;
+      background: rgba(255, 255, 255, 0.35);
+    }
+
+    .tb-icon.active::after {
+      content: "";
+      position: absolute;
+      bottom: 2px;
+      width: 14px;
+      height: 3px;
+      border-radius: 2px;
+      background: var(--win-blue);
+    }
+
+    .tb-search {
+      height: 28px;
+      width: 150px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.85);
+      border: 1px solid rgba(0, 0, 0, 0.1);
+      display: flex;
+      align-items: center;
+      padding: 0 10px;
+      font-size: 11px;
+      color: #666;
+    }
+
+    .taskbar-right {
+      position: absolute;
+      right: 16px;
+      font-size: 11px;
+      color: #333;
+      text-align: right;
+      line-height: 1.25;
+    }
+
+    /* 開始 / 過關 / 失敗 全螢幕遮罩 */
+    .overlay-screen {
+      position: fixed;
+      inset: 0;
+      background: rgba(9, 25, 58, 0.58);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 950;
+    }
+
+    .overlay-screen.hidden {
+      display: none;
+    }
+
+    .modal-card {
+      width: min(540px, 100%);
+      background: rgba(255, 255, 255, 0.94);
+      border: 1px solid rgba(255, 255, 255, 0.9);
+      border-radius: 14px;
+      box-shadow: 0 24px 60px rgba(0, 15, 45, 0.35);
+      padding: 28px 30px;
+      text-align: center;
+    }
+
+    .modal-card h2 {
+      margin: 8px 0 10px;
+      font-size: 24px;
+      color: #0b2e59;
+    }
+
+    .modal-card p {
+      color: #444;
+      font-size: 14px;
+      line-height: 1.65;
+      margin: 0 0 18px;
+    }
+
+    .rules-list {
+      text-align: left;
+      background: #f2f7fd;
+      border: 1px solid #d5e6f8;
+      border-radius: 10px;
+      padding: 14px 18px;
+      margin-bottom: 22px;
+      font-size: 13px;
+      line-height: 1.65;
+      color: #243b53;
+    }
+
+    .rules-list li {
+      margin-bottom: 4px;
+    }
+
+    .primary-cta {
+      background: linear-gradient(135deg, #0078d4 0%, #005a9e 100%);
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      padding: 13px 32px;
+      font-size: 16px;
+      font-weight: 700;
+      cursor: pointer;
+      box-shadow: 0 8px 20px rgba(0, 120, 212, 0.35);
+      transition: transform 0.12s, filter 0.15s;
+    }
+
+    .primary-cta:hover {
+      filter: brightness(1.08);
+      transform: translateY(-1px);
+    }
+
+    /* 結算數據格 */
+    .result-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin: 18px 0 20px;
+    }
+
+    .result-box {
+      background: #f4f8fd;
+      border: 1px solid #dbe7f5;
+      border-radius: 10px;
+      padding: 12px 8px;
+    }
+
+    .result-box .num {
+      font-size: 22px;
+      font-weight: 800;
+      color: var(--win-blue);
+    }
+
+    .result-box .lbl {
+      font-size: 12px;
+      color: #666;
+      margin-top: 2px;
+    }
+
+    .rank-badge {
+      display: inline-block;
+      padding: 6px 18px;
+      border-radius: 999px;
+      background: linear-gradient(135deg, #fff3cd 0%, #ffe69c 100%);
+      border: 1px solid #f0c36d;
+      color: #7a4f01;
+      font-weight: 800;
+      font-size: 15px;
+      margin-bottom: 10px;
+    }
+
+    /* 失敗畫面：強制微軟藍屏設定風格 */
+    #lose-screen {
+      background: linear-gradient(135deg, #005a9e 0%, #0078d4 55%, #004578 100%);
+    }
+
+    #lose-screen .modal-card {
+      background: rgba(255, 255, 255, 0.96);
+      border: 2px solid #9bd0ff;
+    }
+
+    .forced-checks {
+      text-align: left;
+      background: #eef6ff;
+      border: 1px solid #bdd9f7;
+      border-radius: 10px;
+      padding: 12px 16px;
+      margin: 14px 0 18px;
+      font-size: 13px;
+      color: #0b3c78;
+    }
+
+    .forced-checks label {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin: 6px 0;
+      opacity: 0.9;
+    }
+
+    @media (max-width: 640px) {
+      .hud-brand span:last-child { display: none; }
+      .stat-pill { padding: 4px 9px; font-size: 12px; }
+      .stat-value { font-size: 13px; }
+      .tb-search { display: none; }
+      .result-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <!-- 桌面裝飾圖示 -->
+  <div class="desktop-icons" aria-hidden="true">
+    <div class="desktop-icon">
+      <div class="icon-box">🗑️</div>
+      資源回收筒
+    </div>
+    <div class="desktop-icon">
+      <div class="icon-box">🌐</div>
+      Microsoft Edge
+    </div>
+    <div class="desktop-icon">
+      <div class="icon-box">☁️</div>
+      OneDrive
+    </div>
+  </div>
+
+  <!-- 頂部狀態欄 -->
+  <header id="hud">
+    <div class="hud-brand">
+      <span class="edge-swirl"></span>
+      <span>關不掉的 Edge 瀏覽器大逃殺</span>
+    </div>
+    <div class="hud-stats">
+      <div class="stat-pill">
+        <span class="stat-label">剩餘時間</span>
+        <span class="stat-value" id="hud-time">30.0s</span>
+      </div>
+      <div class="stat-pill">
+        <span class="stat-label">已關視窗</span>
+        <span class="stat-value" id="hud-closed">0</span>
+      </div>
+      <div class="stat-pill">
+        <span class="stat-label">誤觸陷阱</span>
+        <span class="stat-value" id="hud-traps">0</span>
+      </div>
+      <button class="mute-btn" id="mute-btn" title="切換音效">🔊 音效開</button>
+    </div>
+  </header>
+
+  <!-- 模擬 Windows 11 + Edge 主瀏覽器視窗 -->
+  <main id="browser-shell">
+    <div class="browser-tabs">
+      <div class="tab-active">
+        <span class="edge-swirl" style="width:14px;height:14px;"></span>
+        <span>下載 Google Chrome — Microsoft Edge（為您推薦）</span>
+      </div>
+      <div class="window-controls-fake">
+        <span>—</span><span>▢</span><span>✕</span>
+      </div>
+    </div>
+    <div class="browser-toolbar">
+      <div class="toolbar-arrows">← → ↻</div>
+      <div class="address-bar">
+        <span>🔒</span>
+        <span>https://www.google.com/chrome/</span>
+      </div>
+    </div>
+    <div class="edge-nudge-bar">
+      <span>💡 <strong>微軟溫馨提示：</strong>您不需要下載新的瀏覽器。Microsoft Edge 已在 Windows 11 上執行，而且更快、更安全！</span>
+      <button id="nudge-trap-btn">立即保留 Edge</button>
+    </div>
+
+    <section id="browser-stage">
+      <div class="chrome-hero-bg">
+        <h1>專為你打造的瀏覽器</h1>
+        <p>請點擊下方按鈕取得 ChromeSetup.exe（前提是你能先擺脫微軟的熱情挽留）</p>
+      </div>
+
+      <button id="chrome-download-btn" type="button">
+        <span class="chrome-logo-dot"></span>
+        <span>下載 ChromeSetup.exe</span>
+      </button>
+
+      <div id="blocker-hint">還有視窗正在挽留你，請先全部關閉！</div>
+    </section>
+  </main>
+
+  <!-- 動態彈窗圖層 -->
+  <div id="popup-layer"></div>
+
+  <!-- 15 秒後觸發的右下角 OneDrive 通知 -->
+  <aside id="onedrive-toast" aria-live="polite">
+    <div class="toast-header">
+      <span>🛡️ Windows 安全性建議</span>
+      <button class="btn-safe-escape" id="toast-close-x" style="font-size:12px;">✕</button>
+    </div>
+    <div class="toast-body">
+      <strong>立即開啟 OneDrive 備份</strong><br />
+      偵測到你的桌面尚未同步至雲端。建議立即備份所有檔案並同步 Edge 我的最愛，避免遺失珍貴資料！
+    </div>
+    <div class="toast-actions">
+      <button class="btn-trap" id="toast-trap-btn" style="padding:7px 14px;font-size:12px;">立即開啟備份（建議）</button>
+      <button class="btn-safe-escape" id="toast-dismiss-btn">暫時冒險忽略</button>
+    </div>
+  </aside>
+
+  <!-- 誤觸陷阱紅閃效果 -->
+  <div id="screen-flash"></div>
+
+  <!-- Windows 11 底部工作列 -->
+  <footer id="taskbar" aria-hidden="true">
+    <div class="taskbar-center">
+      <div class="tb-icon">🪟</div>
+      <div class="tb-search">🔍 搜尋 Bing 與 AI...</div>
+      <div class="tb-icon active"><span class="edge-swirl" style="width:18px;height:18px;"></span></div>
+      <div class="tb-icon">📁</div>
+      <div class="tb-icon">🛍️</div>
+    </div>
+    <div class="taskbar-right">
+      <div id="tb-clock">19:34</div>
+      <div>Windows 11</div>
+    </div>
+  </footer>
+
+  <!-- 開始畫面 -->
+  <div class="overlay-screen" id="start-screen">
+    <div class="modal-card">
+      <div class="edge-swirl" style="width:46px;height:46px;margin-bottom:4px;"></div>
+      <h2>關不掉的 Edge 瀏覽器大逃殺</h2>
+      <p>你只是想在新電腦上安靜地下載 Chrome，但微軟決定用盡一切暗黑模式留住你。</p>
+      <ul class="rules-list">
+        <li>🎯 <strong>目標：</strong>在 <strong>30 秒</strong> 內關閉所有阻擋的挽留視窗，並成功點擊中央的 <strong>「下載 ChromeSetup.exe」</strong>。</li>
+        <li>⚠️ <strong>暗黑陷阱：</strong>顯眼的藍色大按鈕全是陷阱！點到會 <strong>扣 3 秒</strong> 並多彈出 <strong>2 個新視窗</strong>。</li>
+        <li>🔍 <strong>真正出路：</strong>尋找超小的灰色無框文字，或追捕會左右閃躲的 <code>✕</code> 按鈕。</li>
+        <li>🔥 <strong>後期異變：</strong>倒數 15 秒跳出 OneDrive 干擾；最後 10 秒下載按鈕還會開始漂移縮小！</li>
+      </ul>
+      <button class="primary-cta" id="start-game-btn">開始遊戲（30 秒倒數）</button>
+    </div>
+  </div>
+
+  <!-- 過關畫面 -->
+  <div class="overlay-screen hidden" id="win-screen">
+    <div class="modal-card">
+      <div style="font-size:44px;">🎉</div>
+      <h2>ChromeSetup.exe 下載完成！</h2>
+      <p style="font-weight:600;color:#188038;margin-bottom:10px;">你成功逃離了微軟的魔掌</p>
+      <div class="rank-badge" id="win-rank">反暗黑模式大師</div>
+      <div class="result-grid">
+        <div class="result-box">
+          <div class="num" id="win-time-left">0.0s</div>
+          <div class="lbl">剩餘時間</div>
+        </div>
+        <div class="result-box">
+          <div class="num" id="win-closed-count">0</div>
+          <div class="lbl">關閉視窗數</div>
+        </div>
+        <div class="result-box">
+          <div class="num" id="win-trap-count">0</div>
+          <div class="lbl">誤觸陷阱次數</div>
+        </div>
+      </div>
+      <button class="primary-cta" id="play-again-btn">再玩一次</button>
+    </div>
+  </div>
+
+  <!-- 失敗畫面：強制設為預設瀏覽器 -->
+  <div class="overlay-screen hidden" id="lose-screen">
+    <div class="modal-card">
+      <div class="edge-swirl" style="width:52px;height:52px;margin-bottom:6px;"></div>
+      <h2>感謝你選擇 Microsoft Edge！</h2>
+      <p>時間歸零！系統已貼心地幫你完成<strong>「強制將 Edge 設為預設瀏覽器並釘選到工作列」</strong>，從此再也不用煩惱其他瀏覽器了。</p>
+      <div class="forced-checks">
+        <label><input type="checkbox" checked disabled /> 將 Microsoft Edge 設為所有網頁與 PDF 的預設應用程式</label>
+        <label><input type="checkbox" checked disabled /> 將 Edge 釘選到工作列、開始功能表與你的靈魂深處</label>
+        <label><input type="checkbox" checked disabled /> 將預設搜尋引擎永久鎖定為 Bing AI</label>
+      </div>
+      <div class="result-grid">
+        <div class="result-box">
+          <div class="num" style="color:#c42b1c;">0.0s</div>
+          <div class="lbl">剩餘時間</div>
+        </div>
+        <div class="result-box">
+          <div class="num" id="lose-closed-count">0</div>
+          <div class="lbl">已關視窗數</div>
+        </div>
+        <div class="result-box">
+          <div class="num" id="lose-trap-count">0</div>
+          <div class="lbl">誤觸陷阱次數</div>
+        </div>
+      </div>
+      <button class="primary-cta" id="retry-btn">不甘心，重新挑戰</button>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      "use strict";
+
+      /* ==========================================================
+         1. Web Audio API 內建合成器（無需外部音檔）
+         ========================================================== */
+      class SoundEngine {
+        constructor() {
+          this.ctx = null;
+          this.muted = false;
+        }
+
+        ensureContext() {
+          if (this.muted) return null;
+          if (!this.ctx) {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (AudioCtx) this.ctx = new AudioCtx();
+          }
+          if (this.ctx && this.ctx.state === "suspended") {
+            this.ctx.resume();
+          }
+          return this.ctx;
+        }
+
+        tone(freq, startOffset, duration, type = "sine", gainVal = 0.12, endFreq = null) {
+          const ctx = this.ensureContext();
+          if (!ctx) return;
+          const now = ctx.currentTime + startOffset;
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, now);
+          if (endFreq !== null) {
+            osc.frequency.exponentialRampToValueAtTime(endFreq, now + duration);
+          }
+          gain.gain.setValueAtTime(0.0001, now);
+          gain.gain.exponentialRampToValueAtTime(gainVal, now + 0.012);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now);
+          osc.stop(now + duration + 0.02);
+        }
+
+        // Windows 警告 / 視窗彈出音效
+        playPopup() {
+          this.tone(587.33, 0, 0.14, "triangle", 0.11); // D5
+          this.tone(440.0, 0.07, 0.22, "sine", 0.12);   // A4
+        }
+
+        // 清脆點擊按鈕聲
+        playClick() {
+          this.tone(1050, 0, 0.045, "sine", 0.1, 420);
+        }
+
+        // 誤觸微軟陷阱錯誤蜂鳴
+        playTrapError() {
+          this.tone(175, 0, 0.16, "sawtooth", 0.11, 145);
+          this.tone(155, 0.03, 0.24, "square", 0.09, 118);
+          this.tone(130, 0.16, 0.22, "sawtooth", 0.1, 98);
+        }
+
+        // 關閉鈕逃跑音效
+        playDodge() {
+          this.tone(420, 0, 0.09, "sine", 0.08, 840);
+        }
+
+        // OneDrive 系統通知音效
+        playToast() {
+          this.tone(698.46, 0, 0.12, "sine", 0.09);    // F5
+          this.tone(880.0, 0.09, 0.14, "sine", 0.09);  // A5
+          this.tone(1046.5, 0.18, 0.26, "sine", 0.1);  // C6
+        }
+
+        // 過關勝利音效
+        playWin() {
+          const notes = [523.25, 659.25, 783.99, 1046.5];
+          notes.forEach((n, idx) => {
+            this.tone(n, idx * 0.09, 0.28, "triangle", 0.13);
+          });
+          this.tone(1318.5, 0.36, 0.45, "sine", 0.11);
+        }
+
+        // 失敗悲情微軟強制接管音效
+        playLose() {
+          const notes = [392.0, 369.99, 349.23, 311.13];
+          notes.forEach((n, idx) => {
+            this.tone(n, idx * 0.18, 0.28, "sawtooth", 0.08, n * 0.94);
+          });
+        }
+      }
+
+      const sound = new SoundEngine();
+
+      /* ==========================================================
+         2. 暗黑模式挽留文案庫
+         ========================================================== */
+      const POPUP_TEMPLATES = [
+        {
+          title: "Microsoft Edge 系統建議",
+          badge: "微軟官方信任",
+          headline: "確定要離開我們嗎？",
+          text: "Microsoft Edge 採用與 Chrome 相同的技術，但更受微軟信任！確定要離開嗎？",
+          trapText: "保留 Edge（推薦）",
+          safeText: "不了，謝謝"
+        },
+        {
+          title: "Windows 預設設定精靈",
+          badge: "推薦設定",
+          headline: "你真的要背叛我們嗎？",
+          text: "你真的要背叛我們嗎？建議使用推薦設定（將 Edge 設為預設瀏覽器並自動同步所有分頁）。",
+          trapText: "套用推薦設定",
+          safeText: "繼續下載"
+        },
+        {
+          title: "Windows 效能監視器",
+          badge: "系統警告",
+          headline: "偵測到潛在效能危機",
+          text: "偵測到系統效能可能下降，且電池續航力可能受影響，是否立即切換回 Edge？",
+          trapText: "立即切換回 Edge",
+          safeText: "忍痛拒絕"
+        },
+        {
+          title: "Bing AI 探索中心",
+          badge: "全新體驗",
+          headline: "恭喜！Bing 搜尋已準備就緒",
+          text: "恭喜！Bing 搜尋已準備就緒，是否體驗全新 AI 探索並將 Bing 設為首頁？",
+          trapText: "立即體驗 Bing AI",
+          safeText: "我不需要 AI"
+        },
+        {
+          title: "Microsoft Rewards 提醒",
+          badge: "限時福利",
+          headline: "別把免費點數丟進垃圾桶！",
+          text: "使用 Edge 搜尋每天都能賺取點數，你確定要放棄這份來自微軟的深情厚愛嗎？",
+          trapText: "再考慮一下",
+          safeText: "放棄所有福利"
+        },
+        {
+          title: "Windows 安全性防護",
+          badge: "SmartScreen",
+          headline: "這個檔案看起來非常眼熟…",
+          text: "ChromeSetup.exe 來自競爭對手網站。為確保心靈平靜，建議繼續留在 Edge 懷抱。",
+          trapText: "留在安全區（保留 Edge）",
+          safeText: "我願意承擔風險"
+        },
+        {
+          title: "Edge 側邊欄小助手",
+          badge: "Copilot 問候",
+          headline: "我們之間是不是有什麼誤會？",
+          text: "只要按一下藍色按鈕，就能一鍵匯入所有書籤、密碼與瀏覽紀錄，完全不需要下載 Chrome！",
+          trapText: "一鍵設定 Edge",
+          safeText: "殘忍關閉"
+        }
+      ];
+
+      /* ==========================================================
+         3. DOM 參照與遊戲狀態
+         ========================================================== */
+      const hudTime = document.getElementById("hud-time");
+      const hudClosed = document.getElementById("hud-closed");
+      const hudTraps = document.getElementById("hud-traps");
+      const muteBtn = document.getElementById("mute-btn");
+      const browserStage = document.getElementById("browser-stage");
+      const chromeBtn = document.getElementById("chrome-download-btn");
+      const blockerHint = document.getElementById("blocker-hint");
+      const popupLayer = document.getElementById("popup-layer");
+      const nudgeTrapBtn = document.getElementById("nudge-trap-btn");
+      const screenFlash = document.getElementById("screen-flash");
+
+      const oneDriveToast = document.getElementById("onedrive-toast");
+      const toastTrapBtn = document.getElementById("toast-trap-btn");
+      const toastDismissBtn = document.getElementById("toast-dismiss-btn");
+      const toastCloseX = document.getElementById("toast-close-x");
+
+      const startScreen = document.getElementById("start-screen");
+      const winScreen = document.getElementById("win-screen");
+      const loseScreen = document.getElementById("lose-screen");
+
+      const state = {
+        playing: false,
+        timeLeft: 30.0,
+        lastFrameTs: 0,
+        closedCount: 0,
+        trapCount: 0,
+        totalSpawned: 0,
+        zIndexCounter: 210,
+        activePopups: new Set(),
+        rafId: null,
+        oneDriveTriggered: false,
+        proximityTriggersLeft: 3,
+        lastProximityTriggerTs: 0,
+        // 下載按鈕最後 10 秒漂移參數
+        drift: {
+          active: false,
+          x: 0,
+          y: 0,
+          vx: 95,
+          vy: 72,
+          scale: 1
+        }
+      };
+
+      /* ==========================================================
+         4. 工具函式
+         ========================================================== */
+      function randInt(min, max) {
+        return Math.floor(Math.random() * (max - min + 1)) + min;
+      }
+
+      function pickRandom(arr) {
+        return arr[Math.floor(Math.random() * arr.length)];
+      }
+
+      function updateClock() {
+        const now = new Date();
+        const hh = String(now.getHours()).padStart(2, "0");
+        const mm = String(now.getMinutes()).padStart(2, "0");
+        document.getElementById("tb-clock").textContent = `${hh}:${mm}`;
+      }
+      updateClock();
+      setInterval(updateClock, 15000);
+
+      function showFloatingPenalty(x, y, text = "-3.0s！") {
+        const el = document.createElement("div");
+        el.className = "float-penalty";
+        el.textContent = text;
+        el.style.left = `${x}px`;
+        el.style.top = `${y}px`;
+        document.body.appendChild(el);
+        setTimeout(() => el.remove(), 950);
+      }
+
+      function flashRed() {
+        screenFlash.classList.add("active");
+        setTimeout(() => screenFlash.classList.remove("active"), 180);
+      }
+
+      function updateHUD() {
+        hudTime.textContent = `${Math.max(0, state.timeLeft).toFixed(1)}s`;
+        hudTime.classList.toggle("danger", state.timeLeft <= 10.0);
+        hudClosed.textContent = state.closedCount;
+        hudTraps.textContent = state.trapCount;
+
+        const remainingBlockers = state.activePopups.size;
+        if (!state.playing) {
+          chromeBtn.classList.remove("blocked", "unlocked");
+          blockerHint.classList.remove("show");
+          return;
+        }
+
+        if (remainingBlockers > 0) {
+          chromeBtn.classList.add("blocked");
+          chromeBtn.classList.remove("unlocked");
+          blockerHint.textContent = `還有 ${remainingBlockers} 個微軟挽留視窗阻擋中，請先全部關閉！`;
+          blockerHint.classList.add("show");
+        } else {
+          chromeBtn.classList.remove("blocked");
+          chromeBtn.classList.add("unlocked");
+          blockerHint.textContent = "阻礙已清空！快趁微軟反悔前點擊下載！";
+          blockerHint.classList.add("show");
+        }
+      }
+
+      /* ==========================================================
+         5. 陷阱處罰與彈窗生成核心
+         ========================================================== */
+      function triggerTrap(clientX, clientY, sourceEl = null) {
+        if (!state.playing) return;
+        state.trapCount++;
+        state.timeLeft = Math.max(0, state.timeLeft - 3.0);
+        sound.playTrapError();
+        flashRed();
+        showFloatingPenalty(clientX || window.innerWidth / 2, clientY || window.innerHeight / 2, "-3.0s！中計了！");
+
+        if (sourceEl) {
+          sourceEl.classList.remove("shake");
+          void sourceEl.offsetWidth;
+          sourceEl.classList.add("shake");
+        }
+
+        // 點錯陷阱必多生出 2 個新視窗（限制同時上限避免卡頓）
+        for (let i = 0; i < 2; i++) {
+          if (state.activePopups.size < 14) {
+            spawnPopup({ nearCenter: true });
+          }
+        }
+        updateHUD();
+
+        if (state.timeLeft <= 0) {
+          endGame(false);
+        }
+      }
+
+      function closePopupElement(popupEl, countAsClosed = true, canChainSpawn = true) {
+        if (!state.activePopups.has(popupEl)) return;
+        state.activePopups.delete(popupEl);
+        popupEl.remove();
+
+        if (countAsClosed) {
+          state.closedCount++;
+          sound.playClick();
+        }
+
+        // 連鎖干擾：隨進度控制生成機率，前期狂噴、中後期可被玩家清光獲勝
+        if (canChainSpawn && state.playing && state.activePopups.size < 10) {
+          const pressure = Math.max(0, 1 - state.totalSpawned / 13);
+          const spawnChance = 0.25 + pressure * 0.55;
+          if (Math.random() < spawnChance && state.totalSpawned < 13) {
+            const extraCount = state.timeLeft < 18 && Math.random() < 0.35 ? 2 : 1;
+            for (let i = 0; i < extraCount; i++) {
+              if (state.totalSpawned < 14) {
+                spawnPopup({ nearCenter: Math.random() < 0.45 });
+              }
+            }
+          }
+        }
+
+        updateHUD();
+      }
+
+      function spawnConfirmClosePopup(originX, originY) {
+        if (!state.playing) return;
+        const popup = document.createElement("div");
+        popup.className = "ms-popup";
+        popup.style.width = "min(330px, calc(100vw - 24px))";
+        popup.style.zIndex = ++state.zIndexCounter;
+
+        const maxX = Math.max(16, window.innerWidth - 350);
+        const maxY = Math.max(68, window.innerHeight - 250);
+        const x = Math.min(maxX, Math.max(16, originX + randInt(-40, 40)));
+        const y = Math.min(maxY, Math.max(68, originY + randInt(-30, 30)));
+        popup.style.left = `${x}px`;
+        popup.style.top = `${y}px`;
+
+        const swapButtons = Math.random() < 0.5;
+        popup.innerHTML = `
+          <div class="popup-titlebar">
+            <div class="popup-title-left">⚠️ 再次確認</div>
+            <div class="popup-x-wrap">
+              <button class="popup-close-x" type="button" title="關閉">✕</button>
+            </div>
+          </div>
+          <div class="popup-body">
+            <p class="popup-headline">你確定要關閉此視窗嗎？</p>
+            <p class="popup-text">關閉後你將錯失 Edge 的貼心提醒。微軟真心希望你再想三秒鐘。</p>
+            <div class="popup-actions ${swapButtons ? "reverse" : ""}">
+              <button class="btn-trap" type="button">不要關閉（保留 Edge）</button>
+              <button class="btn-safe-escape" type="button">我非常確定要關</button>
+            </div>
+          </div>
+        `;
+
+        popup.addEventListener("mousedown", () => {
+          popup.style.zIndex = ++state.zIndexCounter;
+        });
+
+        popup.querySelector(".btn-trap").addEventListener("click", (e) => {
+          e.stopPropagation();
+          triggerTrap(e.clientX, e.clientY, popup);
+        });
+
+        const safeClose = (e) => {
+          e.stopPropagation();
+          closePopupElement(popup, true, false);
+        };
+        popup.querySelector(".btn-safe-escape").addEventListener("click", safeClose);
+        popup.querySelector(".popup-close-x").addEventListener("click", safeClose);
+
+        popupLayer.appendChild(popup);
+        state.activePopups.add(popup);
+        sound.playPopup();
+        updateHUD();
+      }
+
+      function spawnPopup(options = {}) {
+        if (!state.playing) return;
+        const tpl = pickRandom(POPUP_TEMPLATES);
+        const popup = document.createElement("div");
+        popup.className = "ms-popup";
+        popup.style.zIndex = ++state.zIndexCounter;
+
+        // 決定反人類細節：按鈕對調、逃生字藏角落、X 閃躲或二次確認
+        const swapButtons = Math.random() < 0.5;
+        const hideSafeInCorner = Math.random() < 0.42;
+        const cornerOnLeft = Math.random() < 0.5;
+
+        const xRoll = Math.random();
+        let xBehavior = "normal";
+        let dodgesLeft = 0;
+        if (xRoll < 0.42) {
+          xBehavior = "dodge";
+          dodgesLeft = randInt(1, 2);
+        } else if (xRoll < 0.72) {
+          xBehavior = "confirm";
+        }
+
+        const safeBtnHtml = `<button class="btn-safe-escape" type="button">${tpl.safeText}</button>`;
+
+        popup.innerHTML = `
+          <div class="popup-titlebar">
+            <div class="popup-title-left">
+              <span class="edge-swirl" style="width:13px;height:13px;"></span>
+              <span>${tpl.title}</span>
+            </div>
+            <div class="popup-x-wrap">
+              <button class="popup-close-x" type="button" title="關閉">✕</button>
+            </div>
+          </div>
+          <div class="popup-body">
+            <span class="popup-badge">${tpl.badge}</span>
+            <p class="popup-headline">${tpl.headline}</p>
+            <p class="popup-text">${tpl.text}</p>
+            <div class="popup-actions ${swapButtons ? "reverse" : ""}">
+              <button class="btn-trap" type="button">${tpl.trapText}</button>
+              ${hideSafeInCorner ? "" : safeBtnHtml}
+            </div>
+          </div>
+          ${hideSafeInCorner ? `<div class="corner-escape-bar ${cornerOnLeft ? "left" : ""}">${safeBtnHtml}</div>` : ""}
+        `;
+
+        // 計算安全座標（不會超出視窗，可選擇集中擋在中央）
+        const popupW = Math.min(390, window.innerWidth - 24);
+        const popupH = 225;
+        const minY = 64;
+        const maxY = Math.max(minY + 10, window.innerHeight - popupH - 60);
+        const minX = 12;
+        const maxX = Math.max(minX + 10, window.innerWidth - popupW - 12);
+
+        let x, y;
+        if (options.nearCenter) {
+          const cx = window.innerWidth / 2 - popupW / 2;
+          const cy = window.innerHeight / 2 - popupH / 2;
+          x = Math.min(maxX, Math.max(minX, cx + randInt(-165, 165)));
+          y = Math.min(maxY, Math.max(minY, cy + randInt(-110, 110)));
+        } else {
+          x = randInt(minX, maxX);
+          y = randInt(minY, maxY);
+        }
+
+        popup.style.left = `${x}px`;
+        popup.style.top = `${y}px`;
+
+        // 點擊置頂
+        popup.addEventListener("mousedown", () => {
+          popup.style.zIndex = ++state.zIndexCounter;
+        });
+
+        // 顯眼藍按鈕 = 陷阱
+        popup.querySelector(".btn-trap").addEventListener("click", (e) => {
+          e.stopPropagation();
+          triggerTrap(e.clientX, e.clientY, popup);
+        });
+
+        // 小灰字 = 真正的關閉鈕
+        popup.querySelector(".btn-safe-escape").addEventListener("click", (e) => {
+          e.stopPropagation();
+          closePopupElement(popup, true, true);
+        });
+
+        // 右上角 X 按鈕邏輯（閃躲 / 二次確認 / 正常關閉）
+        const closeXBtn = popup.querySelector(".popup-close-x");
+        let dodgeDir = -1;
+        if (xBehavior === "dodge") {
+          closeXBtn.addEventListener("mouseenter", () => {
+            if (dodgesLeft > 0) {
+              dodgesLeft--;
+              const shift = dodgeDir * randInt(34, 58);
+              dodgeDir *= -1;
+              closeXBtn.style.transform = `translateX(${shift}px)`;
+              sound.playDodge();
+            }
+          });
+        }
+
+        closeXBtn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          if (xBehavior === "confirm") {
+            const rect = popup.getBoundingClientRect();
+            closePopupElement(popup, false, false);
+            spawnConfirmClosePopup(rect.left + 25, rect.top + 25);
+          } else {
+            closePopupElement(popup, true, true);
+          }
+        });
+
+        popupLayer.appendChild(popup);
+        state.activePopups.add(popup);
+        state.totalSpawned++;
+        sound.playPopup();
+        updateHUD();
+      }
+
+      /* ==========================================================
+         6. 滑鼠靠近「下載 Chrome」觸發埋伏挽留彈窗
+         ========================================================== */
+      browserStage.addEventListener("mousemove", (e) => {
+        if (!state.playing) return;
+        if (state.proximityTriggersLeft <= 0) return;
+        const now = performance.now();
+        if (now - state.lastProximityTriggerTs < 3800) return;
+
+        const rect = chromeBtn.getBoundingClientRect();
+        const cx = rect.left + rect.width / 2;
+        const cy = rect.top + rect.height / 2;
+        const dist = Math.hypot(e.clientX - cx, e.clientY - cy);
+
+        // 滑鼠靠近按鈕 135px 內且畫面上彈窗不多時，突然跳出 1~2 個視窗攔截
+        if (dist < 135 && state.activePopups.size <= 3) {
+          state.proximityTriggersLeft--;
+          state.lastProximityTriggerTs = now;
+          const count = randInt(1, 2);
+          for (let i = 0; i < count; i++) {
+            spawnPopup({ nearCenter: true });
+          }
+        }
+      });
+
+      /* ==========================================================
+         7. 最後 10 秒：下載按鈕漂移與縮小
+         ========================================================== */
+      function initDriftIfNeeded() {
+        if (state.drift.active) return;
+        state.drift.active = true;
+        const stageRect = browserStage.getBoundingClientRect();
+        const btnRect = chromeBtn.getBoundingClientRect();
+        state.drift.x = btnRect.left - stageRect.left + btnRect.width / 2;
+        state.drift.y = btnRect.top - stageRect.top + btnRect.height / 2;
+        state.drift.vx = (Math.random() < 0.5 ? 1 : -1) * 105;
+        state.drift.vy = (Math.random() < 0.5 ? 1 : -1) * 78;
+      }
+
+      function updateDrift(dt) {
+        if (!state.drift.active) return;
+        const stageRect = browserStage.getBoundingClientRect();
+        // 剩餘 10s -> 0s 時按鈕由 1.0 縮小至 0.68
+        const progress = Math.min(1, Math.max(0, (10 - state.timeLeft) / 10));
+        const scale = 1 - progress * 0.32;
+        state.drift.scale = scale;
+
+        const halfW = (chromeBtn.offsetWidth * scale) / 2 + 12;
+        const halfH = (chromeBtn.offsetHeight * scale) / 2 + 12;
+
+        // 越接近 0 秒微幅加速
+        const speedBoost = 1 + progress * 0.45;
+        state.drift.x += state.drift.vx * speedBoost * dt;
+        state.drift.y += state.drift.vy * speedBoost * dt;
+
+        if (state.drift.x < halfW) {
+          state.drift.x = halfW;
+          state.drift.vx = Math.abs(state.drift.vx);
+        } else if (state.drift.x > stageRect.width - halfW) {
+          state.drift.x = stageRect.width - halfW;
+          state.drift.vx = -Math.abs(state.drift.vx);
+        }
+
+        if (state.drift.y < halfH) {
+          state.drift.y = halfH;
+          state.drift.vy = Math.abs(state.drift.vy);
+        } else if (state.drift.y > stageRect.height - halfH) {
+          state.drift.y = stageRect.height - halfH;
+          state.drift.vy = -Math.abs(state.drift.vy);
+        }
+
+        chromeBtn.style.left = `${state.drift.x}px`;
+        chromeBtn.style.top = `${state.drift.y}px`;
+        chromeBtn.style.transform = `translate(-50%, -50%) scale(${scale.toFixed(3)})`;
+      }
+
+      /* ==========================================================
+         8. 遊戲主迴圈與事件綁定
+         ========================================================== */
+      function gameLoop(ts) {
+        if (!state.playing) return;
+        if (!state.lastFrameTs) state.lastFrameTs = ts;
+        const dt = Math.min(0.1, (ts - state.lastFrameTs) / 1000);
+        state.lastFrameTs = ts;
+
+        state.timeLeft -= dt;
+
+        // 倒數 15 秒觸發 OneDrive 右下角干擾通知
+        if (!state.oneDriveTriggered && state.timeLeft <= 15.0) {
+          state.oneDriveTriggered = true;
+          oneDriveToast.classList.add("visible");
+          sound.playToast();
+        }
+
+        // 倒數 10 秒下載按鈕開始漂移縮小
+        if (state.timeLeft <= 10.0) {
+          initDriftIfNeeded();
+          updateDrift(dt);
+        }
+
+        if (state.timeLeft <= 0) {
+          state.timeLeft = 0;
+          updateHUD();
+          endGame(false);
+          return;
+        }
+
+        updateHUD();
+        state.rafId = requestAnimationFrame(gameLoop);
+      }
+
+      function computeTitle(timeLeft, trapCount) {
+        if (trapCount === 0 && timeLeft >= 15) return "🏆 反暗黑模式大師";
+        if (trapCount === 0) return "🛡️ 鋼鐵意志・微軟一生的宿敵";
+        if (timeLeft >= 12) return "⚡ 極速逃亡的 Chrome 信徒";
+        if (trapCount >= 3) return "🤡 在微軟陷阱中反覆橫跳的倖存者";
+        return "😅 差點被 Edge 感化的驚險逃脫者";
+      }
+
+      function resetChromeButton() {
+        state.drift.active = false;
+        state.drift.scale = 1;
+        chromeBtn.style.left = "50%";
+        chromeBtn.style.top = "56%";
+        chromeBtn.style.transform = "translate(-50%, -50%) scale(1)";
+      }
+
+      function startGame() {
+        sound.ensureContext();
+        sound.playClick();
+
+        // 清理前局狀態
+        if (state.rafId) cancelAnimationFrame(state.rafId);
+        popupLayer.innerHTML = "";
+        state.activePopups.clear();
+        oneDriveToast.classList.remove("visible");
+        resetChromeButton();
+
+        state.playing = true;
+        state.timeLeft = 30.0;
+        state.lastFrameTs = 0;
+        state.closedCount = 0;
+        state.trapCount = 0;
+        state.totalSpawned = 0;
+        state.oneDriveTriggered = false;
+        state.proximityTriggersLeft = 3;
+        state.lastProximityTriggerTs = 0;
+
+        startScreen.classList.add("hidden");
+        winScreen.classList.add("hidden");
+        loseScreen.classList.add("hidden");
+
+        // 開局立即彈出 3 個挽留視窗封鎖畫面
+        spawnPopup({ nearCenter: true });
+        setTimeout(() => state.playing && spawnPopup({ nearCenter: true }), 180);
+        setTimeout(() => state.playing && spawnPopup({ nearCenter: false }), 380);
+
+        updateHUD();
+        state.rafId = requestAnimationFrame(gameLoop);
+      }
+
+      function endGame(won) {
+        state.playing = false;
+        if (state.rafId) cancelAnimationFrame(state.rafId);
+        oneDriveToast.classList.remove("visible");
+
+        if (won) {
+          sound.playWin();
+          document.getElementById("win-time-left").textContent = `${state.timeLeft.toFixed(1)}s`;
+          document.getElementById("win-closed-count").textContent = state.closedCount;
+          document.getElementById("win-trap-count").textContent = state.trapCount;
+          document.getElementById("win-rank").textContent = computeTitle(state.timeLeft, state.trapCount);
+          winScreen.classList.remove("hidden");
+        } else {
+          sound.playLose();
+          document.getElementById("lose-closed-count").textContent = state.closedCount;
+          document.getElementById("lose-trap-count").textContent = state.trapCount;
+          loseScreen.classList.remove("hidden");
+        }
+      }
+
+      // 點擊中央「下載 ChromeSetup.exe」
+      chromeBtn.addEventListener("click", (e) => {
+        if (!state.playing) return;
+        if (state.activePopups.size > 0) {
+          // 還有挽留視窗沒關完：震動所有剩餘視窗提醒玩家
+          sound.playPopup();
+          state.activePopups.forEach((p) => {
+            p.classList.remove("shake");
+            void p.offsetWidth;
+            p.classList.add("shake");
+          });
+          showFloatingPenalty(e.clientX, e.clientY, `還有 ${state.activePopups.size} 個視窗沒關！`);
+          return;
+        }
+        endGame(true);
+      });
+
+      // 瀏覽器網址列下方的假溫馨提示條也是陷阱！
+      nudgeTrapBtn.addEventListener("click", (e) => {
+        triggerTrap(e.clientX, e.clientY);
+      });
+
+      // OneDrive 干擾通知按鈕事件
+      toastTrapBtn.addEventListener("click", (e) => {
+        triggerTrap(e.clientX, e.clientY);
+      });
+
+      const dismissToast = () => {
+        sound.playClick();
+        oneDriveToast.classList.remove("visible");
+      };
+      toastDismissBtn.addEventListener("click", dismissToast);
+      toastCloseX.addEventListener("click", dismissToast);
+
+      // 音效開關
+      muteBtn.addEventListener("click", () => {
+        sound.muted = !sound.muted;
+        muteBtn.textContent = sound.muted ? "🔇 靜音中" : "🔊 音效開";
+        if (!sound.muted) sound.playClick();
+      });
+
+      // 開始 / 重玩按鈕
+      document.getElementById("start-game-btn").addEventListener("click", startGame);
+      document.getElementById("play-again-btn").addEventListener("click", startGame);
+      document.getElementById("retry-btn").addEventListener("click", startGame);
+    })();
+  </script>
+</body>
+</html>
